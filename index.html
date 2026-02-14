@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Neon Tetris</title>
+
+<style>
+:root {
+  --bg: #0b0f1a;
+  --grid: #1f2a44;
+  --accent: #00f7ff;
+  --text: #e0f7ff;
+}
+
+body {
+  margin: 0;
+  background: radial-gradient(circle at top, #111a33, #05070f);
+  font-family: system-ui, sans-serif;
+  color: var(--text);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  touch-action: manipulation;
+}
+
+#game {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+canvas {
+  background: var(--bg);
+  border-radius: 14px;
+  box-shadow: 0 0 25px #00f7ff55;
+}
+
+#score {
+  font-size: 18px;
+  letter-spacing: 1px;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(3, 70px);
+  gap: 10px;
+}
+
+button {
+  height: 60px;
+  border: none;
+  border-radius: 14px;
+  font-size: 20px;
+  font-weight: bold;
+  color: #000;
+  background: linear-gradient(135deg, #00f7ff, #00bcd4);
+  box-shadow: 0 0 12px #00f7ff88;
+}
+
+button:active {
+  transform: scale(0.95);
+}
+</style>
+</head>
+
+<body>
+<div id="game">
+  <div id="score">SCORE: 0</div>
+  <canvas id="tetris" width="240" height="400"></canvas>
+
+  <div class="controls">
+    <button onclick="move(-1)">◀</button>
+    <button onclick="rotate()">⟳</button>
+    <button onclick="move(1)">▶</button>
+    <button onclick="drop()">▼</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById("tetris");
+const ctx = canvas.getContext("2d");
+const scale = 20;
+ctx.scale(scale, scale);
+
+const arena = Array.from({length: 20}, () => Array(12).fill(0));
+
+const colors = [
+  null,
+  "#00f7ff",
+  "#ff3c7d",
+  "#ffd166",
+  "#8aff80",
+  "#a66cff",
+  "#ff9248"
+];
+
+const pieces = "TJLOSZI";
+
+let score = 0;
+
+const player = {
+  pos: {x: 5, y: 0},
+  matrix: null
+};
+
+function createPiece(type) {
+  if (type === "T") return [[0,1,0],[1,1,1],[0,0,0]];
+  if (type === "O") return [[2,2],[2,2]];
+  if (type === "L") return [[0,0,3],[3,3,3],[0,0,0]];
+  if (type === "J") return [[4,0,0],[4,4,4],[0,0,0]];
+  if (type === "I") return [[0,5,0,0],[0,5,0,0],[0,5,0,0],[0,5,0,0]];
+  if (type === "S") return [[0,6,6],[6,6,0],[0,0,0]];
+  if (type === "Z") return [[7,7,0],[0,7,7],[0,0,0]];
+}
+
+function collide(arena, player) {
+  return player.matrix.some((row,y)=>
+    row.some((value,x)=>
+      value && (arena[y + player.pos.y]?.[x + player.pos.x]) !== 0
+    )
+  );
+}
+
+function merge(arena, player) {
+  player.matrix.forEach((row,y)=>{
+    row.forEach((value,x)=>{
+      if(value) arena[y + player.pos.y][x + player.pos.x] = value;
+    });
+  });
+}
+
+function arenaSweep() {
+  for(let y = arena.length - 1; y >= 0; y--){
+    if(arena[y].every(v => v !== 0)){
+      arena.splice(y,1);
+      arena.unshift(Array(12).fill(0));
+      score += 10;
+      updateScore();
+    }
+  }
+}
+
+function rotate() {
+  player.matrix = player.matrix[0].map((_,i)=>
+    player.matrix.map(row=>row[i]).reverse()
+  );
+  if(collide(arena, player)) rotate();
+}
+
+function move(dir) {
+  player.pos.x += dir;
+  if(collide(arena, player)) player.pos.x -= dir;
+}
+
+function drop() {
+  player.pos.y++;
+  if(collide(arena, player)){
+    player.pos.y--;
+    merge(arena, player);
+    arenaSweep();
+    resetPlayer();
+  }
+}
+
+function resetPlayer() {
+  player.matrix = createPiece(pieces[Math.floor(Math.random()*pieces.length)]);
+  player.pos.y = 0;
+  player.pos.x = (arena[0].length / 2 | 0) - (player.matrix[0].length / 2 | 0);
+  if(collide(arena, player)){
+    arena.forEach(row=>row.fill(0));
+    score = 0;
+    updateScore();
+  }
+}
+
+function drawMatrix(matrix, offset) {
+  matrix.forEach((row,y)=>{
+    row.forEach((value,x)=>{
+      if(value){
+        ctx.fillStyle = colors[value];
+        ctx.fillRect(x + offset.x, y + offset.y, 1, 1);
+      }
+    });
+  });
+}
+
+function draw() {
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  drawMatrix(arena, {x:0,y:0});
+  drawMatrix(player.matrix, player.pos);
+}
+
+function update() {
+  drop();
+  draw();
+}
+
+function updateScore() {
+  document.getElementById("score").textContent = "SCORE: " + score;
+}
+
+resetPlayer();
+setInterval(update, 600);
+</script>
+</body>
+</html>
